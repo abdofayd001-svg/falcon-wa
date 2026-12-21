@@ -1,5 +1,10 @@
 # 🦅 Falcon — WhatsApp Command Tool
 
+[![Developer: ABDO DEVELOPER](https://img.shields.io/badge/Developer-ABDO%20DEVELOPER-f3a10f?style=for-the-badge&logo=telegram)](https://t.me/abdoyuy)
+[![Telegram Channel](https://img.shields.io/badge/Telegram-Join%20Channel-229ED9?style=for-the-badge&logo=telegram)](https://t.me/abdofiles)
+
+> Developed by **ABDO DEVELOPER** — Telegram: [@abdoyuy](https://t.me/abdoyuy) · Channel: [@abdofiles](https://t.me/abdofiles)
+
 **Falcon** is a Node.js tool (Baileys v7) that links your WhatsApp account as a companion device with a pairing code and runs commands you type in **any chat** from your own number.
 
 ## Quick Install from GitHub (Termux)
@@ -222,6 +227,13 @@ auth_info/               legacy WhatsApp session (migrated automatically)
 - Commands run only from your own account (`fromMe`) — if anyone else types `profile`, nothing happens.
 - The tool's own messages never trigger commands again (loop protection).
 - It does not mark your messages as read (`markOnlineOnConnect: false`) to avoid notification issues.
+
+## Developer
+
+**ABDO DEVELOPER** — creator and maintainer of Falcon.
+
+- Telegram: [t.me/abdoyuy](https://t.me/abdoyuy)
+- Telegram channel: [t.me/abdofiles](https://t.me/abdofiles)
 
 ## License
 
