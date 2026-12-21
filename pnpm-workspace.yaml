@@ -1,0 +1,6 @@
+allowBuilds:
+  '@whiskeysockets/baileys': true
+  protobufjs: true
+blockExoticSubdeps: false
+patchedDependencies:
+  '@whiskeysockets/baileys@7.2.4': patches/@whiskeysockets__baileys@7.2.4.patch

@@ -1,0 +1,72 @@
+diff --git a/lib/Utils/companion-reg-client-utils.js b/lib/Utils/companion-reg-client-utils.js
+--- a/lib/Utils/companion-reg-client-utils.js
++++ b/lib/Utils/companion-reg-client-utils.js
+@@ -20,10 +20,12 @@
+     Safari: CompanionWebClientType.SAFARI
+ };
+ export const getCompanionWebClientType = ([os, browserName]) => {
+-    if (browserName === 'Desktop') {
++    // Android tuple is browser-first: ['Chrome', 'Android', '15'] — resolve the real browser name
++    const name = browserName.toLocaleLowerCase().includes('android') ? os : browserName;
++    if (name === 'Desktop') {
+         return os === 'Windows' ? CompanionWebClientType.UWP : CompanionWebClientType.ELECTRON;
+     }
+-    return BROWSER_TO_COMPANION_WEB_CLIENT[browserName] || CompanionWebClientType.OTHER_WEB_CLIENT;
++    return BROWSER_TO_COMPANION_WEB_CLIENT[name] || CompanionWebClientType.OTHER_WEB_CLIENT;
+ };
+ export const getCompanionPlatformId = (browser) => {
+     return getCompanionWebClientType(browser).toString();
+@@ -39,7 +41,9 @@
+     const [os, browserName] = browser;
+     // [name, 'Android', ''] is the Android companion, not a web browser
+     if (browserName.toLowerCase().includes('android')) {
+-        return { id: getCompanionPlatformId(browser), display: `${browserName} (${os})` };
++        // SMB_Android هي هوية بزنس — للعرض نستخدم Android عادي
++        const displayOs = browserName.toLowerCase().includes('smb') ? 'Android' : browserName;
++        return { id: getCompanionPlatformId(browser), display: `${os} (${displayOs})` };
+     }
+     const name = browserName === 'Desktop' || Object.keys(BROWSER_TO_COMPANION_WEB_CLIENT).includes(browserName)
+         ? browserName
+diff --git a/lib/Utils/validate-connection.js b/lib/Utils/validate-connection.js
+--- a/lib/Utils/validate-connection.js
++++ b/lib/Utils/validate-connection.js
+@@ -13,12 +13,15 @@
+             secondary: config.version[1],
+             tertiary: config.version[2]
+         },
+-        platform: config.browser[1].toLocaleLowerCase().includes('android')
+-            ? proto.ClientPayload.UserAgent.Platform.ANDROID
+-            : proto.ClientPayload.UserAgent.Platform.WEB,
++        // SMB_Android هوية جهاز أندرويد لحسابات واتساب الأعمال (ANDROID العادي مرفوض للبزنس)
++        platform: config.browser[1].toLocaleLowerCase().includes('smb')
++            ? proto.ClientPayload.UserAgent.Platform.SMB_ANDROID
++            : config.browser[1].toLocaleLowerCase().includes('android')
++                ? proto.ClientPayload.UserAgent.Platform.ANDROID
++                : proto.ClientPayload.UserAgent.Platform.WEB,
+         releaseChannel: proto.ClientPayload.UserAgent.ReleaseChannel.RELEASE,
+         osVersion: '0.1',
+-        device: 'Desktop',
++        device: config.browser[1].toLocaleLowerCase().includes('android') ? 'Android' : 'Desktop',
+         osBuildNumber: '0.1',
+         localeLanguageIso6391: 'en',
+         mnc: '000',
+@@ -46,7 +49,9 @@
+         connectReason: proto.ClientPayload.ConnectReason.USER_ACTIVATED,
+         userAgent: getUserAgent(config)
+     };
+-    if (!config.browser[1].toLocaleLowerCase().includes('android')) {
++    // webInfo لازم يفضل موجود مع SMB_Android (واتساب بزنس بيفشل الربط من غيره)
++    const browserLower = config.browser[1].toLocaleLowerCase();
++    if (!browserLower.includes('android') || browserLower.includes('smb')) {
+         payload.webInfo = getWebInfo(config);
+     }
+     if (config.pushName) {
+@@ -69,7 +74,7 @@
+ };
+ const getPlatformType = (platform) => {
+     const platformType = platform.toUpperCase();
+-    if (platformType === 'ANDROID') {
++    if (platformType === 'ANDROID' || platformType === 'SMB_ANDROID') {
+         return proto.DeviceProps.PlatformType.ANDROID_PHONE;
+     }
+     return (proto.DeviceProps.PlatformType[platformType] ||
