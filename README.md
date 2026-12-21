@@ -1,10 +1,10 @@
-# 🦅 فالكون — أداة أوامر واتساب
+# 🦅 Falcon — WhatsApp Command Tool
 
-**فالكون** أداة Node.js (Baileys v7) بتربط حساب واتساب بتاعك كجهاز مرتبط بكود، وبتنفّذ أوامر بتكتبها في **أي شات** من رقمك.
+**Falcon** is a Node.js tool (Baileys v7) that links your WhatsApp account as a companion device with a pairing code and runs commands you type in **any chat** from your own number.
 
-## التثبيت السريع من GitHub (تيرمكس)
+## Quick Install from GitHub (Termux)
 
-انسخ الأوامر دي في تيرمكس:
+Copy these commands into Termux:
 
 ```bash
 pkg update && pkg install -y git nodejs-lts
@@ -14,205 +14,215 @@ bash install.sh
 bash start.sh
 ```
 
-أو كلها في سطر واحد:
+Or all in one line:
 
 ```bash
 pkg update && pkg install -y git nodejs-lts && git clone https://github.com/abdofayd001-svg/falcon-wa.git ~/falcon-wa && cd ~/falcon-wa && bash install.sh && bash start.sh
 ```
 
-- `install.sh` بيثبت `pnpm` لو مش موجود، وبعدين `pnpm install` (وبيطبّق باتش Baileys تلقائياً).
-- `start.sh` بيشغل البوت + **لوحة التحكم**.
-- هتظهر لك رسالة فيها المنفذ، عادةً: `http://localhost:3000` — افتحها من متصفح الموبايل.
-- أول مرة: اضغط `ربط رقم جديد` في اللوحة واكتب رقمك، وبعدين اكتب كود الربط في واتساب.
-- لتحديث الأداة: `cd ~/falcon-wa && git pull && bash install.sh && bash start.sh`.
-- لو عايز تفتح اللوحة من جهاز تاني على نفس الشبكة:
-  `WA_WEB_HOST=0.0.0.0 node index.js` (هيطبع عنوان الشبكة كمان).
-- تقدر تغيّر المنفذ بـ `WA_WEB_PORT=8080`.
-- الروت (KernelSU/Magisk) اختياري: بيفعّل استرجاع «عرض مرة واحدة» والمحذوف والمعدل من ذاكرة واتساب.
+- `install.sh` installs `pnpm` if missing, then runs `pnpm install` (and applies the Baileys patch automatically).
+- `start.sh` starts the bot and the **control panel**.
+- You will see a line with the port, usually `http://localhost:3000` — open it in your phone browser.
+- First time: tap **Link new number** in the panel, enter your number, then enter the pairing code in WhatsApp.
+- To update the tool: `cd ~/falcon-wa && git pull && bash install.sh && bash start.sh`.
+- To open the panel from another device on the same network:
+  `WA_WEB_HOST=0.0.0.0 node index.js` (prints the network address too).
+- You can change the port with `WA_WEB_PORT=8080`.
+- Root (KernelSU/Magisk) is optional: it enables view-once, deleted, and edited message recovery from WhatsApp memory.
 
-## لوحة التحكم
+## Control Panel
 
-لوحة **فالكون** فيها 3 صفحات:
+The Falcon panel has 3 pages:
 
-1. **الرئيسية:** نظرة سريعة على الأرقام المتصلة، الإحصائيات، حالة النظام، والأوامر.
-2. **الأرقام المرتبطة:** إضافة رقم جديد، عرض كود الربط ونسخه، فك ربط رقم واحد، أو **فك ربط الكل**.
-3. **صانع الأداة:** صفحة `ABDO DEVELOPER` مع أزرار التواصل وقناة التلجرام.
+1. **Home:** quick overview of connected numbers, stats, system status, root status, and commands.
+2. **Linked Numbers:** add a new number, show/copy its pairing code, unlink one number, or **Unlink All**.
+3. **Tool Maker:** the `ABDO DEVELOPER` page with contact buttons and the Telegram channel.
 
-طريقة ربط رقم من اللوحة:
+How to link a number from the panel:
 
-1. افتح صفحة **الأرقام المرتبطة**.
-2. اكتب الرقم (دولي أو محلي) — مفيش اختيار شخصي/أعمال، فالكون بيكتشف نوع الحساب تلقائياً.
-3. اضغط **ربط الرقم**.
-4. الكود هيظهر في القائمة — انسخه واكتبه في:
-   واتساب ← الإعدادات ← **الأجهزة المرتبطة** ← ربط جهاز ← **ربط برقم الهاتف**.
+1. Open the **Linked Numbers** page.
+2. Enter the number (international or local) — there is no personal/business selector; Falcon detects the account type automatically.
+3. Tap **Link number**.
+4. The code appears in the list — copy it and enter it in:
+   WhatsApp → Settings → **Linked Devices** → Link a Device → **Link with phone number**.
 
-> ⚠️ واتساب بيفرض حدود وتهدئة على طلبات الربط. كل رقم بياخد كود واحد في المرة، ومفيش توليد ملايين أكواد فوري — الأداة بتحترم حدود واتساب وبتديك زر طلب كود جديد لو الكود انتهى.
+> ⚠️ WhatsApp rate-limits pairing requests. Each number gets one code at a time; there is no instant bulk code generation — the tool respects WhatsApp limits and gives you a new-code button if the code expires.
 
-- الجلسات بتتحفظ في `data/accounts/<id>/` وكل حساب مستقل.
-- لوحة التحكم بتشتغل محلياً بشكل افتراضي (`127.0.0.1`). لو هتفتحها من جهاز تاني استخدم `WA_WEB_HOST=0.0.0.0` وخلي بالك إن أي حد على الشبكة هيقدر يفتحها.
+- Sessions are stored in `data/accounts/<id>/`; each account is independent.
+- The panel listens locally by default (`127.0.0.1`). To open it from another device use `WA_WEB_HOST=0.0.0.0`; anyone on that network will be able to open it.
 
-متغيرات اختيارية:
+The panel and the bot support **Arabic and English**. On first visit the panel detects your device language and switches both the panel and the WhatsApp bot messages/commands to it (you can toggle between 🇪🇬🇵🇸 Arabic and 🇺🇸 English from the header).
 
-| متغير | المعنى |
+Optional environment variables:
+
+| Variable | Meaning |
 |---|---|
-| `WA_PHONE` | رقمك من غير ما يطلب من الـ terminal |
-| `WA_COUNTRY` | كود الدولة للأرقام المحلية (افتراضي `20` مصر) |
-| `WA_EXTRA_OWNERS` | أرقام إضافية مسموح لها بالأوامر، مفصولة بفواصل |
-| `WA_SEND_CONCURRENCY` | عدد الرسائل المتوازية في أمر «ارسال» (افتراضي `25`) |
-| `WA_ACCOUNT` | اختياري: `smb` أو `personal` لو عايز تجبر نوع الحساب؛ الافتراضي اكتشاف تلقائي |
-| `WA_ROOT_PACKAGES` | اختياري: باكدجات واتساب للاسترجاع بالروت؛ الافتراضي اكتشاف كل نسخ واتساب المثبتة |
-| `WA_WEB_PORT` | منفذ لوحة التحكم (افتراضي `3000`) |
-| `WA_WEB_HOST` | عنوان اللوحة (افتراضي `127.0.0.1`؛ استخدم `0.0.0.0` للشبكة) |
+| `WA_PHONE` | Your number without being asked in the terminal |
+| `WA_COUNTRY` | Country code for local numbers (default `20` Egypt) |
+| `WA_EXTRA_OWNERS` | Extra numbers allowed to use commands, comma-separated |
+| `WA_SEND_CONCURRENCY` | Parallel messages for the `send` command (default `25`) |
+| `WA_ACCOUNT` | Optional: `smb` or `personal` to force the account type; default is automatic detection |
+| `WA_ROOT_PACKAGES` | Optional: WhatsApp packages for root recovery; default detects all installed WhatsApp variants |
+| `WA_WEB_PORT` | Control panel port (default `3000`) |
+| `WA_WEB_HOST` | Panel host (default `127.0.0.1`; use `0.0.0.0` for network access) |
 
-## الأوامر
+## Commands
 
-كل الأوامر تتكتب من رقمك في أي شات (خاص أو جروب)، وتقبل علامة اختيارية قبلها (`.عرض` مثلاً).
+All commands are typed from your own number in any chat (private or group), with an optional prefix dot (e.g. `.profile`). Every command has both Arabic and English aliases.
 
-### 1) `بروفايل` — صورة البروفايل
+### 1) `profile` / `بروفايل` — Profile photo
 
-| الشكل | النتيجة |
+| Form | Result |
 |---|---|
-| ردّ على رسالة الشخص واكتب `بروفايل` | صورة بروفايل صاحب الرسالة + الاسم + الحول |
-| `بروفايل 01012345678` | نفس الحاجة لأي رقم |
-| اكتب `بروفايل` في الشات الخاص بحد | بروفايل الطرف التاني |
+| Reply to a person's message with `profile` | That person's profile photo + name + about |
+| `profile 01012345678` | Same for any number |
+| Type `profile` in a private chat | The other party's profile |
 
-- لو الصورة مخفية بالخصوصية أو مش موجودة: بيقولك ومش بيوقف.
-- بيبعت الصورة في نفس الشات اللي كتبت فيه الأمر.
+- If the photo is hidden by privacy settings or missing, the bot tells you and does not fail.
+- The photo is sent in the same chat where you typed the command.
 
-### 2) `عرض` — صور/فيديو/فويس «عرض مرة واحدة»
+### 2) `viewonce` / `عرض` — View-once photo/video/voice
 
-| الشكل | النتيجة |
+| Form | Result |
 |---|---|
-| ردّ على رسالة «عرض مرة واحدة» واكتب `عرض` | الميديا الأصلية تتبعت عادية في الشات |
-| `عرض 01012345678` | آخر «عرض مرة واحدة» من الرقم ده |
-| اكتب `عرض` في نفس الشات | آخر «عرض مرة واحدة» في الشات ده |
+| Reply to a view-once message with `viewonce` | The original media is sent as a normal message in the chat |
+| `viewonce 01012345678` | The latest view-once media from that number |
+| Type `viewonce` in the chat | The latest view-once media in that chat |
 
-- الأداة بتسجّل أي صورة/فيديو/فويس «عرض مرة واحدة» أول ما توصل وبتنزّلها في الخلفية (`data/viewonce/`)، فالأمر بيشتغل حتى لو اللينك الأصلي انتهى (لمدة 14 يوم / آخر 500 رسالة).
-- بتشتغل على الرسائل الجديدة اللي توصل والأداة شغالة.
-- **اكتشاف نسخ واتساب:** الأداة بتدوّر على كل نسخ واتساب المثبتة اللي فيها `databases/msgstore.db` — الرسمي، Business، GB، VS، Yo، FM وغيرهم — وبتستخدمها في الاسترجاع بالروت. لو نسخة معدّلة مسارها مختلف، ضيفها في `WA_ROOT_PACKAGES`.
-- **استرجاع الرسائل اللي فاتت (روت — اختياري):** لو الروت متاح (`su`)، لما `عرض` ميعرفش الرسالة في كاش الأداة، بيدوّر عليها في بيانات واتساب على الموبايل نفسه: بيقرأ نسخة مؤقتة للقراءة فقط من `msgstore.db` (وبتتمسح بعد الاستعلام)، ويجيب ملف الميديا من `files/ViewOnce` وينسخه لكاش الأداة. ده بيشتغل بالرد على الرسالة (بالـ ID) أو بـ `عرض` في الشات أو `عرض <رقم>` (آخر رسالة عرض مرة واحدة). ترتيب الباكدجات الافتراضي `com.whatsapp.w4b` بعدين `com.whatsapp` (تقدر تغيّره بـ `WA_ROOT_PACKAGES`). مش هيشتغل لو واتساب نفسه مسح الميديا من على الموبايل.
+- The tool records any view-once image/video/voice as soon as it arrives and downloads it in the background (`data/viewonce/`), so the command works even after the original link expires (kept for 14 days / last 500 messages).
+- Works on new messages that arrive while the tool is running.
+- **WhatsApp variant discovery:** the tool scans all installed WhatsApp variants that have `databases/msgstore.db` — official, Business, GB, VS, Yo, FM, etc. — and uses them for root recovery. If a modded variant uses a different path, add it to `WA_ROOT_PACKAGES`.
+- **Recovering missed messages (root — optional):** if root is available (`su`) and `viewonce` cannot find the message in the tool cache, it searches WhatsApp's own data on the phone: it reads a temporary read-only copy of `msgstore.db` (deleted after the query), grabs the media file from `files/ViewOnce`, and copies it to the tool cache. This works as a reply to the message (by ID), or `viewonce` in the chat, or `viewonce <number>` (latest view-once message). It will not recover media that WhatsApp itself already erased from the phone.
 
-> **مهم — هوية الجهاز:** من نوفمبر 2026 واتساب بيحجب ميديا «عرض مرة واحدة» عن الأجهزة المرتبطة اللي بتربط نفسها كهوية ويب/ديسكتوب (مشكلة Baileys #2930). عشان كده الأداة بتربط نفسها بهوية **Android companion** (`['Chrome', 'Android', '15']`) وبتستخدم باتش صغير على Baileys في `patches/` (متسجل في `pnpm-workspace.yaml`):
-> - تصليح ترتيب اسم الجهاز في كود الربط: `Chrome (Android)` بدل `Android (Chrome)` (الغلط بيرجع bad-request).
-> - إرسال `device: 'Android'` في user agent.
+> **Important — device identity:** since November 2026, WhatsApp blocks view-once media for linked devices that identify as web/desktop (Baileys issue #2930). Therefore the tool links itself as an **Android companion** (`['Chrome', 'Android', '15']`) and uses a small patch on Baileys in `patches/` (registered in `pnpm-workspace.yaml`):
+> - Fixes the device-name order in the pairing code: `Chrome (Android)` instead of `Android (Chrome)` (the wrong order returns bad-request).
+> - Sends `device: 'Android'` in the user agent.
 >
-> يعني **لازم ربط جديد من الأول** بعد التحديث ده. لو حبيت ترجع لهوية الويب: `WA_BROWSER=web` (بس «عرض» مش هيشتغل وقتها).
+> This means you **must link again from scratch** after updating. If you want to go back to the web identity: `WA_BROWSER=web` (but `viewonce` will not work then).
 >
-> **حسابات واتساب الأعمال (WhatsApp Business):** فالكون بيكتشف نسخة واتساب المثبتة ونوع الحساب تلقائياً، وبيستخدم هوية `SMB_ANDROID` لو لقى نسخة Business. لو محتاج تجبر النوع يدوياً: `WA_ACCOUNT=smb WA_PHONE=<الرقم> node index.js`. الباتش بيبعت `SMB_ANDROID` + `webInfo` + `companion_platform_id = CHROME` مع بعض (شرط قبول الربط على البزنس، وميديا «عرض مرة واحدة» بتوصل كاملة برضه).
-> لو طلب كود الربط رجّع `bad-request` أو `rate-overlimit`: واتساب عامل throttle للرقم — استنى دقايق وشغّل تاني، الأداة مش بتعيد المحاولة لوحدها عشان متزودش الحظر.
+> **WhatsApp Business accounts:** Falcon detects the installed WhatsApp variant and the account type automatically (it reads each variant's own number from the device with root) and uses the `SMB_ANDROID` identity for Business accounts. To force the type manually: `WA_ACCOUNT=smb WA_PHONE=<number> node index.js`. The patch sends `SMB_ANDROID` + `webInfo` + `companion_platform_id = CHROME` together (required for Business pairing, and view-once media also arrives fully).
+> If requesting a pairing code returns `bad-request` or `rate-overlimit`: WhatsApp is throttling the number — wait a few minutes and try again; the tool does not retry automatically to avoid making the block worse.
 
-### 3) `ارسال` — إرسال رسالة/ميديا عدد مرات (تفاعلي)
+### 3) `send` / `ارسال` — Send a message/media many times (interactive)
 
-1. اكتب `.ارسال` في الشات.
-2. الأداة تسألك: ابعت الرسالة (نص / صورة / فيديو / فويس / ستيكر / ملف).
-3. ابعت الرسالة، هتسألك عن العدد — اكتب رقم صحيح أكبر من 0.
-4. تبدأ تبعت نفس الرسالة بالعدد المطلوب بتوازي عالي (من غير ليميت، سرعة عالية).
+1. Type `.send` in the chat.
+2. The tool asks you to send the message (text / image / video / voice / sticker / file).
+3. Send the message; it then asks for the count — type a positive integer.
+4. It starts sending the same message the requested number of times with high concurrency (fast, no limiter).
 
-- في أي خطوة اكتب `الغاء` للإلغاء.
-- بعد ما يبدأ الإرسال: اكتب `.ايقاف` عشان توقف العملية الجارية.
-- **تحذير:** الإرسال بكميات كبيرة/بسرعة عالية ممكن يعرّض رقمك للحظر من واتساب — استخدمه بحساب.
+- At any step type `cancel` / `الغاء` to cancel.
+- Once sending starts: type `.stop` / `.ايقاف` to stop the running job.
+- **Warning:** sending in large volumes/at high speed may get your number blocked by WhatsApp — use responsibly.
 
-### 4) `بلوك` — حظر رقم
+### 4) `block` / `بلوك` — Block a number
 
-| الشكل | النتيجة |
+| Form | Result |
 |---|---|
-| `بلوك <رقم>` | حظر الرقم على واتساب |
-| ردّ على رسالة الشخص واكتب `بلوك` | حظر صاحب الرسالة |
-| اكتب `بلوك` في الشات الخاص بحد | حظر الطرف التاني |
+| `block <number>` | Blocks the number on WhatsApp |
+| Reply to a person's message with `block` | Blocks the sender |
+| Type `block` in a private chat | Blocks the other party |
 
-### 5) `حذف` — استرجاع الرسائل المحذوفة
+### 5) `delete` / `حذف` — Recover deleted messages
 
-الأداة بتسجّل الرسائل اللي بتوصل في الشات (نص/صور/فيديو/فويس/ستيكر/ملفات) عشان تقدر ترجّعها لو صاحبها مسحها (لمدة 14 يوم، آخر 300 رسالة لكل شات).
+The tool records messages that arrive in chats (text/images/video/voice/sticker/files) so it can bring them back if the sender deletes them (kept for 14 days, last 300 messages per chat).
 
-| الشكل | النتيجة |
+| Form | Result |
 |---|---|
-| اكتب `حذف` | قائمة بالرسائل المحذوفة في الشات، مرقّمة من الأحدث (1 = أحدث رسالة محذوفة) |
-| `حذف 5` (أو `حذف5` / `حذف خمسة`) | يجيب الرسالة رقم 5 (خامس أحدث رسالة محذوفة) وكل الرسائل الأحدث منها (اللي تحتها في الشات) بالترتيب الزمني — يعني آخر 5 رسائل محذوفة |
-| ردّ على رسالة محذوفة واكتب `حذف` | يجيب محتوى الرسالة الأصلية |
-| ردّ على رسالة عادية واكتب `حذف` | يجيب النسخة الأصلية المخزنة عند الأداة |
+| Type `delete` | List of deleted messages in the chat, numbered newest-first (1 = newest deleted message) |
+| `delete 5` | Fetches message #5 (the 5th newest deleted message) and all newer ones in chronological order — i.e. the last 5 deleted messages |
+| Reply to a deleted message with `delete` | Fetches the original message content |
+| Reply to a normal message with `delete` | Fetches the original version stored by the tool |
 
-- لو الرسالة محتواها ميديا (صورة/فيديو/فويس/ملف): الأداة بتنزّلها وتبعتها، وبتنزّلها في الخلفية أول ما الرسالة تتحذف لو حجمها أقل من 64 MB.
-- **لو البوت كان مقفول وقت الحذف (روت — اختياري):** لما `حذف` ميعرفش الرسالة في سجل الأداة، بيحاول يقرأ نسخة مؤقتة من `msgstore.db` + الـ WAL على الموبايل (بـ `su`) ويستخرج النسخة القديمة من صفحة SQLite قبل ما واتساب يعمل checkpoint. ده بيشتغل مع النص وكمان ميديا الرسالة لو ملفها لسه موجود. ترتيب الباكدجات الافتراضي `com.whatsapp.w4b` بعدين `com.whatsapp` (تقدر تغيّره بـ `WA_ROOT_PACKAGES`).
-- **حدود الاسترجاع بالروت:** واتساب بيمسح محتوى الرسالة من الداتابيز وقت الحذف، والنسخة القديمة بتفضل في صفحات SQLite/الـ WAL لفترة مؤقتة لحد ما يحصل checkpoint أو التطبيق يعيد كتابة الصفحة. يعني الرسائل الحديثة جداً غالباً تترجع، لكن الرسائل القديمة أو اللي واتساب عمل لها checkpoint ممكن متترجعش. لو المحتوى مش موجود، الأداة بتقولك كده بدل ما تدّعي إنها رجّعتها.
+- If the message contains media (image/video/voice/file), the tool downloads and sends it, and downloads it in the background as soon as the message is deleted if it is under 64 MB.
+- **If the bot was offline when the message was deleted (root — optional):** when `delete` cannot find the message in the tool history, it tries to read a temporary copy of `msgstore.db` + WAL on the phone (via `su`) and extracts the old version from SQLite pages before WhatsApp checkpoints. This works for text and for media if its file still exists.
+- **Root recovery limits:** WhatsApp erases message content from its database on deletion, and the old version stays in SQLite/WAL pages for a limited time until a checkpoint or the app rewrites the page. So very recent deletions usually recover, but older ones or messages WhatsApp already checkpointed may not. If the content is gone, the tool tells you so instead of pretending it recovered it.
 
-### 6) `معدل` — عرض الرسالة المعدلة
+### 6) `edit` / `معدل` — Show edited messages
 
-الأداة بتراقب تعديلات الرسائل اللي بتوصل بعد كده وتحتفظ بالنسخة الأصلية والنسخة المعدلة.
+The tool watches message edits that arrive afterwards and keeps the original and edited versions.
 
-| الشكل | النتيجة |
+| Form | Result |
 |---|---|
-| ردّ على رسالة معدلة واكتب `معدل` | النسخة الأصلية (قبل) + النسخة المعدلة (بعد) |
-| اكتب `معدل` في الشات | أحدث رسالة اتعدلت في الشات ده |
-| ردّ على رسالة مش معدلة واكتب `معدل` | يقولك إنها مش متعدلة |
+| Reply to an edited message with `edit` | Original version (before) + edited version (after) |
+| Type `edit` in the chat | The latest edited message in that chat |
+| Reply to an unedited message with `edit` | Tells you it was not edited |
 
-- **لو البوت كان مقفول وقت التعديل (روت — اختياري):** الأداة بتحاول تقرأ نسخة مؤقتة من `msgstore.db` + الـ WAL وتستخرج النسخة الأصلية من صفحة SQLite، وبتدور عليها في `message_edit_info` بالـ `original_key_id`. لو لقيتها بتوريك «قبل» و«بعد». نفس حدود «حذف»: التعديلات الحديثة غالباً تترجع، لكن لو واتساب عمل checkpoint أو مسح النسخة القديمة، الأداة هتقولك إن النسخة الأصلية مش متاحة.
+- **If the bot was offline when the edit happened (root — optional):** the tool tries to read a temporary copy of `msgstore.db` + WAL and extracts the original version from SQLite pages by looking it up in `message_edit_info` using `original_key_id`. If found, it shows "before" and "after". Same limits as `delete`: recent edits usually recover, but if WhatsApp checkpointed or erased the old version, the tool says the original is unavailable.
 
-### 7) `معلومات` — تقرير حساب كامل
+### 7) `info` / `معلومات` — Full account report
 
-| الشكل | النتيجة |
+| Form | Result |
 |---|---|
-| ردّ على رسالة الشخص واكتب `معلومات` | تقرير منظم عن حسابه |
-| `معلومات <رقم>` | نفس التقرير لأي رقم |
-| اكتب `معلومات` في الشات الخاص بحد | تقرير عن الطرف التاني |
+| Reply to a person's message with `info` | A structured report about their account |
+| `info <number>` | Same report for any number |
+| Type `info` in a private chat | Report about the other party |
 
-- بيعرض: الرقم، اليوزر (لو موجود)، الاسم، الحول، نوع الحساب، بيانات الأعمال (وصف/عنوان/موقع/إيميل/ساعات عمل لو موجودة)، وحالة صورة البروفايل.
-- الصورة بتتبعت مع التقرير لو موجودة، وإلا التقرير بيتبعت نص.
-- اليوزر بيتم جلبه من واتساب عبر USync؛ لو الشخص مش حاطط يوزر بيقولك كده، ولو الاستعلام نفسه فشل بيقولك «مش متاح».
+- Shows: number, username (if set), name, about, account type, business details (description/address/website/email/hours if available), and profile photo status.
+- The photo is sent with the report if available; otherwise the report is sent as text.
+- The username is fetched from WhatsApp via USync; if the person has no username it tells you, and if the query itself fails it says "unavailable".
 
-### 8) `بنج` — حالة البوت
+### 8) `ping` / `بنج` — Bot status
 
-اكتب `بنج` في أي شات. بيعرض:
+Type `ping` in any chat. It shows:
 
-- حالة الاتصال، الرقم، الاسم، وهوية الجهاز (Android / Android Business / Web).
-- تاريخ ومدة تشغيل البوت، تاريخ ومدة الاتصال، وعدد مرات إعادة الاتصال.
-- عدد الرسائل اللي الأداة شافتها، وعدد الأوامر اللي اتنفذت، وآخر رسالة/آخر أمر.
-- إحصائيات كاش «عرض مرة واحدة» وسجل الرسائل (عدد السجلات والملفات وحجمها).
-- الذاكرة، PID، نسخة Node، وهل الروت متاح، وهل جلسة `auth_info` محفوظة.
+- Connection status, number, name, and device identity (Android / Android Business / Web).
+- Bot start time and uptime, connection time and duration, and reconnect count.
+- Messages seen, commands executed, last message/last command.
+- View-once cache and message history stats (record count, file count, and size).
+- Memory, PID, Node version, whether root is available, and whether the session is saved.
 
-### 9) `اوامر` — قائمة الأوامر
+### 9) `help` / `اوامر` — Command list
 
-اكتب `اوامر` (أو `الأوامر` / `help`) عشان تشوف كل الأوامر مرتبة تحت أقسام: الحساب، الميديا، الرسائل، الإرسال، الإدارة، والأداة — وتحت كل أمر شرحه واختصاراته.
+Type `help` (or `اوامر` / `الأوامر`) to see all commands grouped into categories: Account, Media, Messages, Sending, Admin, and Tool — with a description and aliases under each command.
 
-## هيكل المشروع
+## Project Structure
 
 ```
-index.js                 تشغيل مدير الحسابات + سيرفر لوحة التحكم
-src/accounts.js          إدارة عدة حسابات واتساب + كود الربط + توجيه الأوامر
-src/config.js            الإعدادات والمسارات
-src/branding.js          اسم الأداة «فالكون» والإيموجي
-src/util.js              تطبيع العربي، الأوامر، الأرقام، الـ JID
-web/server.js            سيرفر اللوحة وواجهة API
-web/public/              صفحات اللوحة (index / numbers / maker) وCSS/JS
-src/store.js             كاش «عرض مرة واحدة» + أسماء جهات الاتصال + التنزيل
-src/history.js           سجل الرسائل (المحذوف/المعدل) وتنزيل ميديا المحذوف
-src/root-history.js      استرجاع المحذوف من صفحات SQLite/WAL في بيانات واتساب (روت)
-src/runtime.js           حالة البوت في الذاكرة (التشغيل/الاتصال/الإحصائيات) لأمر بنج
-src/commands/index.js    سجل الأوامر
-src/sendflow.js           أمر «ارسال» التفاعلي والإرسال السريع
-src/root-fallback.js      استرجاع «عرض مرة واحدة» من بيانات واتساب (روت)
-src/commands/profile.js  أمر بروفايل
-src/commands/info.js     أمر معلومات
-src/commands/viewonce.js أمر عرض
-src/commands/send.js     أمر ارسال
-src/commands/stop.js     أمر ايقاف
-src/commands/block.js    أمر بلوك
-src/commands/delete.js   أمر حذف
-src/commands/edit.js     أمر معدل
-src/commands/ping.js     أمر بنج
-src/commands/help.js     أمر اوامر
-data/                    الجلسات المسجلة والميديا (مش بيترفع على git)
-auth_info/               جلسة واتساب
+index.js                 starts the account manager + control panel server
+src/accounts.js          multi-account WhatsApp manager + pairing codes + command routing
+src/config.js            settings and paths
+src/branding.js          tool name “Falcon” and emoji
+src/util.js              Arabic normalization, command parsing, numbers, JIDs
+src/i18n.js              bot language (Arabic/English) and message localization
+web/server.js            panel server and API
+web/public/              panel pages (index / numbers / maker) + CSS/JS + i18n + fonts
+src/store.js             view-once cache + contact names + downloads
+src/history.js           message history (deleted/edited) and deleted media downloads
+src/root-history.js      deleted/edited recovery from WhatsApp SQLite/WAL (root)
+src/root-fallback.js     view-once recovery from WhatsApp data (root)
+src/root-status.js       live root status check for the panel
+src/whatsapp-apps.js     WhatsApp variant discovery + automatic account-type detection
+src/runtime.js           in-memory bot state (uptime/connection/stats) for ping
+src/sendflow.js          interactive send command + fast sending
+src/commands/index.js    command registry
+src/commands/profile.js  profile command
+src/commands/info.js     info command
+src/commands/viewonce.js viewonce command
+src/commands/send.js     send command
+src/commands/stop.js     stop command
+src/commands/block.js    block command
+src/commands/delete.js   delete command
+src/commands/edit.js     edit command
+src/commands/ping.js     ping command
+src/commands/help.js     help command
+data/                    saved sessions and media (not committed to git)
+auth_info/               legacy WhatsApp session (migrated automatically)
 ```
 
-## إضافة أمر جديد
+## Adding a New Command
 
-1. اعمل ملف في `src/commands/` بيصدّر `{ name, aliases, category, description, usage, run(ctx) }`.
-   - `ctx` فيه: `sock`, `msg`, `chatJid`, `phone` (لو الأمر معاه رقم), `arg` (نص حر لو الأمر عليه `allowRawArg: true`)، `reply` (تفاصيل الرسالة المردود عليها), `send(payload, options)`, `commands` (كل الأوامر المسجلة).
-   - `category` و`description` بيستخدموا في أمر `اوامر`.
-2. ضيفه لمصفوفة `commands` في `src/commands/index.js`.
+1. Create a file in `src/commands/` exporting `{ name, aliases, category, description, usage, run(ctx) }`.
+   - `ctx` contains: `sock`, `msg`, `chatJid`, `phone` (if the command has a number), `arg` (raw text for commands with `allowRawArg: true`), `reply` (details of the replied-to message), `send(payload, options)`, and `commands` (all registered commands).
+   - `category` and `description` are used by the `help` command.
+   - For English output, add a proper entry to `COMMAND_EN` in `src/i18n.js` and translate generated messages there.
+2. Add it to the `commands` array in `src/commands/index.js`.
 
-## ملاحظات
+## Notes
 
-- الأوامر بتتنفذ من حسابك بس (`fromMe`) — أي حد تاني يكتب "بروفايل" مش هيعمل حاجة.
-- رسايل الأداة نفسها مش بتعيد تشغيل الأوامر (حماية من اللوب).
-- مش بيعلّم رسايلك مقروءة (`markOnlineOnConnect: false`) عشان مشاكل الإشعارات.
+- Commands run only from your own account (`fromMe`) — if anyone else types `profile`, nothing happens.
+- The tool's own messages never trigger commands again (loop protection).
+- It does not mark your messages as read (`markOnlineOnConnect: false`) to avoid notification issues.
+
+## License
+
+MIT © ABDO DEVELOPER — see [LICENSE](LICENSE).
