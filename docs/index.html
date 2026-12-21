@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Falcon (فالكون) — WhatsApp Command Tool for Termux</title>
+  <meta name="description" content="Falcon (فالكون) — WhatsApp command tool and multi-account dashboard for Termux. Free and open source." />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Falcon" />
+  <meta property="og:title" content="Falcon (فالكون) — WhatsApp Command Tool for Termux" />
+  <meta property="og:description" content="WhatsApp command tool and multi-account dashboard for Termux. Free and open source." />
+  <meta property="og:url" content="https://abdofayd001-svg.github.io/falcon-wa/" />
+  <meta property="og:image" content="https://abdofayd001-svg.github.io/falcon-wa/social-preview.jpg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Falcon (فالكون) — WhatsApp Command Tool for Termux" />
+  <meta name="twitter:description" content="WhatsApp command tool and multi-account dashboard for Termux. Free and open source." />
+  <meta name="twitter:image" content="https://abdofayd001-svg.github.io/falcon-wa/social-preview.jpg" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: #0b0b0f;
+      color: #f5f5f7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+    }
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: #13131a;
+      border: 1px solid #26262f;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+    }
+    .hero { display: block; width: 100%; height: auto; }
+    .body { padding: 24px; text-align: center; }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; }
+    h1 span { color: #f5b301; }
+    p { color: #b9b9c3; line-height: 1.7; margin-bottom: 18px; }
+    pre {
+      direction: ltr;
+      text-align: left;
+      background: #0b0b0f;
+      border: 1px solid #26262f;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: .82rem;
+      line-height: 1.75;
+      overflow-x: auto;
+      color: #e8e8ee;
+      margin-bottom: 20px;
+    }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    a.btn {
+      display: inline-block;
+      padding: 11px 20px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: .92rem;
+      text-decoration: none;
+      transition: transform .15s ease, opacity .15s ease;
+    }
+    a.btn:hover { transform: translateY(-2px); opacity: .92; }
+    a.primary { background: #f5b301; color: #111; }
+    a.ghost { background: #1e1e28; color: #f5f5f7; border: 1px solid #2e2e3a; }
+    footer { margin-top: 18px; font-size: .82rem; color: #8a8a96; text-align: center; line-height: 1.8; }
+    footer a { color: #f5b301; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img class="hero" src="social-preview.jpg" alt="Falcon" />
+    <div class="body">
+      <h1><span>Falcon</span> — فالكون</h1>
+      <p>WhatsApp command tool and multi-account dashboard for Termux.<br />Free and open source.</p>
+      <pre dir="ltr">pkg update &amp;&amp; pkg install -y git nodejs-lts
+git clone https://github.com/abdofayd001-svg/falcon-wa.git ~/falcon-wa
+cd ~/falcon-wa
+bash install.sh
+bash start.sh</pre>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/abdofayd001-svg/falcon-wa">GitHub Repo</a>
+        <a class="btn ghost" href="https://t.me/abdofiles">Telegram Channel</a>
+        <a class="btn ghost" href="https://t.me/abdoyuy">Developer</a>
+      </div>
+    </div>
+  </main>
+  <footer>
+    Developer: <a href="https://t.me/abdoyuy">ABDO DEVELOPER</a> · Channel: <a href="https://t.me/abdofiles">@abdofiles</a>
+  </footer>
+</body>
+</html>
