@@ -117,6 +117,14 @@
       if (a.status === 'disconnected' || a.status === 'error') {
         actions.push(`<button class="btn small" data-action="reconnect" data-id="${esc(a.id)}">${esc(t('acc.reconnect'))}</button>`);
       }
+      if (!['connected', 'logged_out', 'removing'].includes(a.status)) {
+        const mode = a.accountMode || 'auto';
+        actions.push(`<select class="input mode-select" data-action="mode" data-id="${esc(a.id)}" title="${esc(t('acc.modeTitle'))}">
+          <option value="auto"${mode === 'auto' ? ' selected' : ''}>${esc(t('mode.auto'))}</option>
+          <option value="personal"${mode === 'personal' ? ' selected' : ''}>${esc(t('mode.personal'))}</option>
+          <option value="smb"${mode === 'smb' ? ' selected' : ''}>${esc(t('mode.business'))}</option>
+        </select>`);
+      }
       actions.push(`<button class="btn small danger" data-action="unlink" data-id="${esc(a.id)}" data-phone="${phone}">${esc(t('acc.unlink'))}</button>`);
     }
     return `<div class="account-row">
@@ -334,18 +342,39 @@
       if (action === 'unlink') unlink(btn.dataset.id, btn.dataset.phone);
     });
 
+    document.addEventListener('change', async (e) => {
+      const sel = e.target.closest('select[data-action="mode"]');
+      if (!sel) return;
+      const id = sel.dataset.id;
+      const accountMode = sel.value;
+      sel.disabled = true;
+      try {
+        await api(`/api/accounts/${encodeURIComponent(id)}/mode`, { method: 'POST', body: JSON.stringify({ accountMode }) });
+        toast(t('toast.modeChanged'), 'good');
+        await loadNumbers();
+        setTimeout(() => loadNumbers({ silent: true }), 1800);
+        setTimeout(() => loadNumbers({ silent: true }), 3500);
+      } catch (err) {
+        toast(err.message, 'bad');
+        await loadNumbers();
+      }
+    });
+
     const form = $('#addForm');
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const phone = $('#phoneInput')?.value.trim();
+        const accountMode = $('#accountModeInput')?.value || 'auto';
         const btn = $('#addBtn');
         if (!phone) return toast(t('toast.enterPhone'), 'bad');
         btn.disabled = true;
         btn.textContent = t('toast.creating');
         try {
-          const data = await api('/api/accounts', { method: 'POST', body: JSON.stringify({ phone }) });
+          const data = await api('/api/accounts', { method: 'POST', body: JSON.stringify({ phone, accountMode }) });
           $('#phoneInput').value = '';
+          const modeSel = $('#accountModeInput');
+          if (modeSel) modeSel.value = 'auto';
           toast(t('toast.created'), 'good');
           const notice = $('#newAccountNotice');
           if (notice) {

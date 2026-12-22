@@ -47,8 +47,14 @@
     </div>
     <form id="addForm" class="form-grid" style="margin-top:14px">
       <div class="field"><label data-i18n="numbers.addLabel">رقم واتساب</label><input class="input" id="phoneInput" inputmode="tel" data-i18n-ph="numbers.addPlaceholder" placeholder="مثال: 201118568978 أو 01118568978" autocomplete="tel"></div>
+      <div class="field"><label data-i18n="numbers.typeLabel">نوع الحساب</label><select class="input" id="accountModeInput">
+        <option value="auto" data-i18n="mode.auto">تلقائي</option>
+        <option value="personal" data-i18n="mode.personal">شخصي</option>
+        <option value="smb" data-i18n="mode.business">أعمال</option>
+      </select></div>
       <button class="btn primary" type="submit" id="addBtn" data-i18n="numbers.addBtn">＋ ربط الرقم</button>
     </form>
+    <div class="hint" data-i18n="numbers.typeHint">لو ظهرت رسالة «Use the same app on both devices» في واتساب: اختار النوع الصح (شخصي / أعمال) واضغط طلب كود أو غيّر النوع من القائمة.</div>
     <div class="hint" data-i18n="numbers.rateHint">واتساب بيفرض حدود وتهدئة على طلبات الربط. كود واحد لكل رقم في كل مرة — مفيش توليد ملايين أكواد فوري.</div>
     <div id="newAccountNotice" style="margin-top:12px"></div>
   </section>

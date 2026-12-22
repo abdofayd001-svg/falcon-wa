@@ -34,7 +34,7 @@ import { makeFlowKey, handlePendingInput } from './sendflow.js';
 import { rememberMessage, handleMessageUpdate } from './history.js';
 import { runtime, markConnected, markDisconnected, markMessage, markCommand } from './runtime.js';
 import { detectAccountMode, detectAccountModeForPhone } from './whatsapp-apps.js';
-import { localizePayload, localizeText, tr } from './i18n.js';
+import { localizePayload, localizeText, toEnglish, tr } from './i18n.js';
 
 const ACCOUNTS_DIR = path.join(DATA_DIR, 'accounts');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
@@ -42,9 +42,45 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const PAIR_MODE = (process.env.WA_PAIR_MODE || 'code').toLowerCase();
 const SENT_TTL_MS = 10 * 60 * 1000;
 const SENT_MAX = 200000;
-const RECONNECT_MAX = 30000;
+const RECONNECT_BASE = 2500;
+const RECONNECT_MAX = 20000;
+const STARTUP_TIMEOUT_MS = 45000;
+const PAIR_TIMEOUT_MS = 25000;
+const WATCHDOG_MS = 30000;
 
 fs.mkdirSync(ACCOUNTS_DIR, { recursive: true });
+
+function phoneLabel(a) {
+  return a.phone ? `+${a.phone}` : a.id;
+}
+
+function freshRuntime(meta, authDir) {
+  return {
+    ...meta,
+    authDir,
+    sock: null,
+    state: null,
+    saveCreds: null,
+    status: 'starting',
+    pairCode: null,
+    codeAt: null,
+    pairRequested: false,
+    pairPending: false,
+    pairAttempted: false,
+    lastError: null,
+    reconnectDelay: RECONNECT_BASE,
+    reconnectCount: 0,
+    reconnectTimer: null,
+    autoPairTimer: null,
+    autoPairPaused: false,
+    pairTriedModes: [],
+    modeOverride: null,
+    starting: false,
+    startingAt: 0,
+    removed: false,
+    sentIds: new Map(),
+  };
+}
 
 function loadSettings() {
   try {
@@ -138,13 +174,20 @@ class AccountManager {
     this.accounts = new Map();
     this.versionPromise = null;
     this.initialized = false;
+    this.watchdog = null;
   }
 
   async getVersion() {
     if (!this.versionPromise) {
       this.versionPromise = (async () => {
         try {
-          const res = await fetchLatestWaWebVersion();
+          const res = await Promise.race([
+            fetchLatestWaWebVersion().catch(() => null),
+            new Promise((resolve) => {
+              const timer = setTimeout(() => resolve(null), 4000);
+              if (timer.unref) timer.unref();
+            }),
+          ]);
           if (res?.version && !res.error) return res.version;
         } catch {}
         return null;
@@ -165,21 +208,7 @@ class AccountManager {
     const stored = loadMeta();
     for (const meta of stored) {
       const authDir = path.resolve(ROOT_DIR, meta.authDir || path.join('data', 'accounts', meta.id));
-      this.accounts.set(meta.id, {
-        ...meta,
-        authDir,
-        sock: null,
-        status: 'starting',
-        pairCode: null,
-        pairRequested: false,
-        pairAttempted: false,
-        lastError: null,
-        reconnectDelay: 3000,
-        reconnectCount: 0,
-        starting: false,
-        removed: false,
-        sentIds: new Map(),
-      });
+      this.accounts.set(meta.id, freshRuntime(meta, authDir));
     }
 
     // ترحيل الجلسة القديمة auth_info لو مفيش accounts.json
@@ -196,21 +225,7 @@ class AccountManager {
         accountMode: accountModeOf(process.env.WA_ACCOUNT),
         createdAt: Date.now(),
       };
-      this.accounts.set(id, {
-        ...meta,
-        authDir: AUTH_DIR,
-        sock: null,
-        status: 'starting',
-        pairCode: null,
-        pairRequested: false,
-        pairAttempted: false,
-        lastError: null,
-        reconnectDelay: 3000,
-        reconnectCount: 0,
-        starting: false,
-        removed: false,
-        sentIds: new Map(),
-      });
+      this.accounts.set(id, freshRuntime(meta, AUTH_DIR));
     }
 
     // لو مفيش جلسة ولا حسابات وعندنا WA_PHONE، نضيف حساب جديد تلقائياً
@@ -226,6 +241,44 @@ class AccountManager {
     }
     if (this.accounts.size) {
       console.log(`[accounts] Starting ${this.accounts.size} linked account(s)`);
+    }
+    if (!this.watchdog) {
+      this.watchdog = setInterval(() => this.watchdogTick(), WATCHDOG_MS);
+      if (this.watchdog.unref) this.watchdog.unref();
+    }
+  }
+
+  async shutdown() {
+    if (this.watchdog) {
+      clearInterval(this.watchdog);
+      this.watchdog = null;
+    }
+    for (const a of this.accounts.values()) {
+      if (a.reconnectTimer) {
+        clearTimeout(a.reconnectTimer);
+        a.reconnectTimer = null;
+      }
+      if (a.autoPairTimer) {
+        clearTimeout(a.autoPairTimer);
+        a.autoPairTimer = null;
+      }
+      await this.disposeSocket(a);
+    }
+  }
+
+  watchdogTick() {
+    const now = Date.now();
+    for (const a of this.accounts.values()) {
+      if (a.removed || a.status === 'connected' || a.status === 'logged_out' || a.status === 'removing') continue;
+      if (a.starting && !a.pairCode && !a.pairPending && !a.autoPairPaused && a.startingAt && now - a.startingAt > STARTUP_TIMEOUT_MS) {
+        console.warn(`[accounts] Watchdog: startup timed out for ${phoneLabel(a)} — restarting`);
+        a.starting = false;
+        void this.restartAccount(a);
+        continue;
+      }
+      if (!a.starting && !a.reconnectTimer && a.status !== 'pairing' && a.status !== 'connecting') {
+        this.scheduleReconnect(a);
+      }
     }
   }
 
@@ -278,28 +331,53 @@ class AccountManager {
       accountMode: mode,
       createdAt: Date.now(),
     };
-    this.accounts.set(id, {
-      ...meta,
-      sock: null,
-      status: 'starting',
-      pairCode: null,
-      pairRequested: false,
-      pairAttempted: false,
-      lastError: null,
-      reconnectDelay: 3000,
-      reconnectCount: 0,
-      starting: false,
-      removed: false,
-      sentIds: new Map(),
-    });
+    this.accounts.set(id, freshRuntime(meta, authDir));
     this.save();
     this.updateRuntimeCounts();
     void this.startAccount(id);
     return publicAccount(this.accounts.get(id));
   }
 
+  async setAccountMode(id, accountMode) {
+    const a = this.accounts.get(id);
+    if (!a) {
+      const err = new Error(tr('الحساب مش موجود', 'Account not found'));
+      err.statusCode = 404;
+      throw err;
+    }
+    if (a.status === 'connected' || a.state?.creds?.registered) {
+      const err = new Error(tr('الحساب متصل — افك الربط الأول قبل تغيير النوع.', 'Account is connected — unlink it before changing the type.'));
+      err.statusCode = 409;
+      throw err;
+    }
+    a.accountMode = accountModeOf(accountMode);
+    a.resolvedMode = null;
+    a.modeOverride = null;
+    a.lastError = null;
+    this.resetPairingState(a);
+    this.save();
+    console.log(`[accounts] Account type for ${phoneLabel(a)} set to ${a.accountMode}`);
+    await this.restartAccount(a);
+    return publicAccount(a);
+  }
+
+  resetPairingState(a) {
+    if (a.autoPairTimer) {
+      clearTimeout(a.autoPairTimer);
+      a.autoPairTimer = null;
+    }
+    a.pairCode = null;
+    a.codeAt = null;
+    a.pairRequested = false;
+    a.pairPending = false;
+    a.pairAttempted = false;
+    a.autoPairPaused = false;
+    a.pairTriedModes = [];
+  }
+
   async resolveMode(a) {
     if (a.accountMode === 'personal' || a.accountMode === 'smb') return a.accountMode;
+    if (a.modeOverride === 'personal' || a.modeOverride === 'smb') return a.modeOverride;
     try {
       if (a.phone) return await detectAccountModeForPhone(a.phone);
       return await detectAccountMode();
@@ -308,12 +386,42 @@ class AccountManager {
     }
   }
 
+  async disposeSocket(a) {
+    const sock = a.sock;
+    a.sock = null;
+    if (!sock) return;
+    try { sock.ev.removeAllListeners('connection.update'); } catch {}
+    try { sock.ev.removeAllListeners('messages.upsert'); } catch {}
+    try { sock.ev.removeAllListeners('messages.update'); } catch {}
+    try { sock.ev.removeAllListeners('creds.update'); } catch {}
+    try { if (typeof sock.end === 'function') await sock.end(undefined); } catch {}
+  }
+
+  async restartAccount(a) {
+    if (a.reconnectTimer) {
+      clearTimeout(a.reconnectTimer);
+      a.reconnectTimer = null;
+    }
+    if (a.autoPairTimer) {
+      clearTimeout(a.autoPairTimer);
+      a.autoPairTimer = null;
+    }
+    a.starting = false;
+    await this.disposeSocket(a);
+    if (!a.removed) await this.startAccount(a.id);
+  }
+
   async startAccount(id) {
     const a = this.accounts.get(id);
     if (!a || a.removed || a.starting) return;
     a.starting = true;
+    a.startingAt = Date.now();
     a.status = 'starting';
-    a.lastError = null;
+    if (a.reconnectTimer) {
+      clearTimeout(a.reconnectTimer);
+      a.reconnectTimer = null;
+    }
+    await this.disposeSocket(a);
 
     try {
       fs.mkdirSync(a.authDir, { recursive: true });
@@ -330,33 +438,70 @@ class AccountManager {
         printQRInTerminal: false,
         markOnlineOnConnect: false,
         syncFullHistory: false,
+        connectTimeoutMs: 30000,
+        keepAliveIntervalMs: 20000,
+        defaultQueryTimeoutMs: 60000,
+        retryRequestDelayMs: 500,
+        maxMsgRetryCount: 5,
         browser: browserFor(mode),
         ...(version ? { version } : {}),
       });
       a.sock = sock;
       a.status = 'connecting';
 
-      sock.ev.on('creds.update', saveCreds);
-      sock.ev.on('messages.upsert', (update) => this.onUpsert(a, update));
-      sock.ev.on('messages.update', (updates) => this.onUpdate(a, updates));
-      sock.ev.on('connection.update', (update) => this.onConnectionUpdate(a, update));
-      console.log(`[accounts] Connecting ${a.phone ? '+' + a.phone : a.id} (${browserLabelFor(mode)})`);
+      sock.ev.on('creds.update', () => {
+        Promise.resolve(saveCreds()).catch((err) => {
+          console.warn(`[accounts] Failed to save credentials for ${phoneLabel(a)}: ${err?.message || err}`);
+        });
+      });
+      sock.ev.on('messages.upsert', (update) => {
+        if (a.sock !== sock) return;
+        this.onUpsert(a, update);
+      });
+      sock.ev.on('messages.update', (updates) => {
+        if (a.sock !== sock) return;
+        this.onUpdate(a, updates);
+      });
+      sock.ev.on('connection.update', (update) => {
+        if (a.sock !== sock) return;
+        void this.onConnectionUpdate(a, update).catch((err) => {
+          console.warn(`[accounts] Connection handler error for ${phoneLabel(a)}: ${err?.message || err}`);
+        });
+      });
+      console.log(`[accounts] Connecting ${phoneLabel(a)} (${browserLabelFor(mode)})`);
     } catch (err) {
       a.starting = false;
       a.status = 'error';
       a.lastError = err?.message || String(err);
-      console.warn(`[accounts] Failed to start ${a.phone ? '+' + a.phone : a.id}: ${a.lastError}`);
+      console.warn(`[accounts] Failed to start ${phoneLabel(a)}: ${toEnglish(String(a.lastError || ''))}`);
       this.scheduleReconnect(a);
     }
   }
 
-  scheduleReconnect(a) {
+  scheduleReconnect(a, delayMs) {
     if (a.removed || a.status === 'logged_out') return;
-    a.reconnectDelay = Math.min((a.reconnectDelay || 3000) * 2, RECONNECT_MAX);
-    const delay = a.reconnectDelay;
-    a.reconnectCount += 1;
-    setTimeout(() => {
+    if (a.reconnectTimer) return;
+    a.reconnectDelay = Math.min((a.reconnectDelay || RECONNECT_BASE) * 2, RECONNECT_MAX);
+    const delay = delayMs ?? a.reconnectDelay;
+    a.reconnectCount = (a.reconnectCount || 0) + 1;
+    console.log(`[accounts] Reconnecting ${phoneLabel(a)} in ${Math.max(1, Math.round(delay / 1000))}s`);
+    a.reconnectTimer = setTimeout(() => {
+      a.reconnectTimer = null;
       if (!a.removed) void this.startAccount(a.id);
+    }, delay);
+  }
+
+  maybeAutoPair(a, delay = 600) {
+    if (!a || a.removed || a.autoPairPaused || PAIR_MODE === 'qr') return;
+    if (a.status === 'connected' || a.state?.creds?.registered) return;
+    if (a.pairRequested || a.pairPending || a.autoPairTimer) return;
+    a.autoPairTimer = setTimeout(() => {
+      a.autoPairTimer = null;
+      if (a.removed || a.autoPairPaused || a.status === 'connected' || a.state?.creds?.registered) return;
+      if (a.pairRequested || a.pairPending) return;
+      void this.requestCode(a.id).catch((err) => {
+        console.warn(`[accounts] Pairing code request failed for ${phoneLabel(a)}: ${err?.message || err}`);
+      });
     }, delay);
   }
 
@@ -367,56 +512,101 @@ class AccountManager {
       return { code: null, connected: true };
     }
     if (!a.sock) {
-      if (!a.starting) void this.startAccount(id);
+      a.autoPairPaused = false;
+      a.pairAttempted = false;
+      a.lastError = null;
+      if (!a.starting) {
+        if (a.reconnectTimer) {
+          clearTimeout(a.reconnectTimer);
+          a.reconnectTimer = null;
+        }
+        void this.startAccount(id);
+      }
       const err = new Error(tr('الحساب لسه بيبدأ — استنى ثانية وجرب تاني.', 'Account is still starting — wait a second and try again.'));
       err.statusCode = 409;
       throw err;
     }
-    if (a.pairRequested && !manual) return { code: a.pairCode, pending: true };
+    if (a.pairPending) return { code: a.pairCode || null, pending: true };
+    if (a.pairRequested && a.pairCode && !manual) return { code: a.pairCode, pending: true };
+    if (a.autoPairTimer) {
+      clearTimeout(a.autoPairTimer);
+      a.autoPairTimer = null;
+    }
+    const sock = a.sock;
+    a.autoPairPaused = false;
+    a.pairPending = true;
     a.pairRequested = true;
     a.pairAttempted = true;
     a.lastError = null;
     a.status = 'pairing';
+    let timer = null;
     try {
-      const code = await a.sock.requestPairingCode(a.phone);
+      const code = await Promise.race([
+        sock.requestPairingCode(a.phone),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Object.assign(new Error('Pairing code request timed out'), { code: 'PAIR_TIMEOUT' })), PAIR_TIMEOUT_MS);
+        }),
+      ]).finally(() => clearTimeout(timer));
+      a.pairPending = false;
+      if (a.sock !== sock || a.removed) return { code: null, pending: true };
       a.pairCode = code;
       a.codeAt = Date.now();
       a.status = 'pairing';
-      console.log(`[accounts] Pairing code for ${a.phone ? '+' + a.phone : a.id}: ${code}`);
+      console.log(`[accounts] Pairing code for ${phoneLabel(a)}: ${code}`);
       return { code, pending: false };
     } catch (err) {
+      timer && clearTimeout(timer);
+      a.pairPending = false;
       a.pairRequested = false;
       a.pairCode = null;
-      a.lastError = err?.message || String(err);
+      a.pairAttempted = false;
       a.status = 'error';
-      const friendly = /rate-overlimit|bad-request/i.test(a.lastError)
-        ? tr('واتساب رفض طلب الكود مؤقتاً (rate limit). استنى دقيقة وجرب تاني.', 'WhatsApp temporarily rejected the code request (rate limit). Wait a minute and try again.')
-        : a.lastError;
-      const e = new Error(friendly);
-      e.statusCode = 429;
+      const raw = err?.message || String(err);
+      console.warn(`[accounts] Pairing code error for ${phoneLabel(a)}: ${raw}`);
+      const isRate = /rate-overlimit|rate limit/i.test(raw);
+      const isConn = /connection closed|timed out|not open|pair_timeout|closed/i.test(raw) || err?.code === 'PAIR_TIMEOUT';
+      // Respect WhatsApp rate limits: do not auto-retry until the user asks for a new code.
+      if (isRate) a.autoPairPaused = true;
+      a.lastError = isRate
+        ? 'واتساب رفض طلب الكود مؤقتاً (rate limit). استنى دقيقة وجرب تاني.'
+        : isConn
+          ? 'الاتصال اتقطع أثناء طلب الكود — جاري إعادة الاتصال وطلب كود جديد تلقائياً.'
+          : raw;
+      const e = new Error(localizeText(a.lastError));
+      e.statusCode = isRate ? 429 : isConn ? 409 : 500;
       throw e;
     }
   }
 
   async onConnectionUpdate(a, update) {
-    const { connection, lastDisconnect } = update || {};
+    const { connection, lastDisconnect, qr } = update || {};
+
+    if (qr) {
+      this.maybeAutoPair(a, 150);
+    }
 
     if (connection === 'connecting') {
-      a.status = 'connecting';
-      if (!a.state?.creds?.registered && !a.pairAttempted && PAIR_MODE !== 'qr') {
-        setTimeout(() => {
-          if (a.removed || a.status === 'connected' || a.state?.creds?.registered) return;
-          void this.requestCode(a.id).catch(() => {});
-        }, 2000);
-      }
+      if (a.status !== 'pairing') a.status = 'connecting';
+      this.maybeAutoPair(a, 2500);
     }
 
     if (connection === 'open') {
       a.starting = false;
-      a.reconnectDelay = 3000;
+      a.startingAt = 0;
+      a.reconnectDelay = RECONNECT_BASE;
       a.status = 'connected';
       a.pairCode = null;
+      a.codeAt = null;
       a.pairRequested = false;
+      a.pairPending = false;
+      a.pairAttempted = false;
+      a.autoPairPaused = false;
+      a.pairTriedModes = [];
+      a.modeOverride = null;
+      if (a.autoPairTimer) {
+        clearTimeout(a.autoPairTimer);
+        a.autoPairTimer = null;
+      }
       a.lastError = null;
       a.connectedAt = Date.now();
       const me = a.sock?.user;
@@ -425,22 +615,69 @@ class AccountManager {
       if (digits) a.phone = digits;
       this.save();
       this.updateRuntimeCounts();
-      markConnected(a.phone, a.resolvedMode || a.accountMode, browserLabelFor(a.resolvedMode || a.accountMode));
-      console.log(`[accounts] Connected: ${a.name || ''} (+${a.phone || '—'}) — ${browserLabelFor(a.resolvedMode || a.accountMode)}`);
+      const mode = a.resolvedMode || a.accountMode;
+      markConnected(a.phone, mode, browserLabelFor(mode));
+      console.log(`[accounts] Connected: ${a.phone ? '+' + a.phone : a.id} (${browserLabelFor(mode)})`);
+      return;
     }
 
     if (connection === 'close') {
       a.starting = false;
+      a.startingAt = 0;
+      a.sock = null;
       const status = lastDisconnect?.error?.output?.statusCode;
+      const registered = Boolean(a.state?.creds?.registered);
+      const wasPairing = Boolean(a.pairCode) || a.status === 'pairing' || (a.pairAttempted && !registered);
       const loggedOut = status === DisconnectReason.loggedOut;
-      a.status = loggedOut ? 'logged_out' : 'disconnected';
       a.pairCode = null;
+      a.codeAt = null;
       a.pairRequested = false;
-      a.lastError = loggedOut ? 'الجهاز اتشال من واتساب — اعمل ربط جديد.' : null;
+      a.pairPending = false;
+      if (a.autoPairTimer) {
+        clearTimeout(a.autoPairTimer);
+        a.autoPairTimer = null;
+      }
       markDisconnected();
+
+      if (wasPairing && !registered) {
+        // Pairing attempt failed or timed out; try the other identity once when the type was auto-detected.
+        a.pairAttempted = false;
+        const currentMode = a.resolvedMode || (a.accountMode === 'smb' ? 'smb' : 'personal');
+        const envForced = ['smb', 'personal'].includes(String(process.env.WA_ACCOUNT || '').toLowerCase());
+        const canAutoFlip = a.accountMode === 'auto' && !envForced && !a.pairTriedModes.includes(currentMode);
+        if (canAutoFlip) {
+          a.pairTriedModes.push(currentMode);
+          const nextMode = currentMode === 'smb' ? 'personal' : 'smb';
+          a.modeOverride = nextMode;
+          a.resolvedMode = nextMode;
+          a.status = 'error';
+          a.lastError = 'فشل الربط — جاري إعادة المحاولة تلقائياً بهوية الحساب التانية (شخصي/أعمال).';
+          console.log(`[accounts] Pairing failed for ${phoneLabel(a)} as ${browserLabelFor(currentMode)} — retrying as ${browserLabelFor(nextMode)}`);
+          this.updateRuntimeCounts();
+          this.scheduleReconnect(a, 1500);
+        } else {
+          a.autoPairPaused = true;
+          a.status = 'error';
+          a.lastError = 'فشل الربط — غالباً نوع الحساب (شخصي/أعمال) مش متطابق. جرّب الكود تاني أو اختار النوع الصح من القائمة.';
+          console.log(`[accounts] Pairing failed for ${phoneLabel(a)} (code: ${status ?? 'unknown'}) — waiting for manual retry`);
+          this.updateRuntimeCounts();
+          this.scheduleReconnect(a);
+        }
+        return;
+      }
+
+      if (loggedOut) {
+        a.status = 'logged_out';
+        a.lastError = 'الجهاز اتشال من واتساب — اعمل ربط جديد.';
+        this.updateRuntimeCounts();
+        console.log(`[accounts] Logged out ${phoneLabel(a)} (code: ${status ?? 'unknown'}) — session removed from WhatsApp`);
+        return;
+      }
+
+      a.status = 'disconnected';
+      a.lastError = null;
       this.updateRuntimeCounts();
-      console.log(`[accounts] Disconnected ${a.phone ? '+' + a.phone : a.id} (code: ${status ?? 'unknown'})`);
-      if (loggedOut) return;
+      console.log(`[accounts] Disconnected ${phoneLabel(a)} (code: ${status ?? 'unknown'}) — reconnecting`);
       this.scheduleReconnect(a);
     }
   }
@@ -549,7 +786,7 @@ class AccountManager {
     try {
       await parsed.def.run(ctx);
     } catch (err) {
-      console.error(`[command:${parsed.def.name}]`, err?.message || err);
+      console.error(`[command:${parsed.def.name}]`, toEnglish(String(err?.message || err)));
       await send({ text: `⚠️ حصل خطأ: ${err?.message || err}` }, { quoted: msg }).catch(() => {});
     }
   }
@@ -559,9 +796,15 @@ class AccountManager {
     if (!a) return false;
     a.removed = true;
     a.status = 'removing';
-    try {
-      await a.sock?.end?.(undefined);
-    } catch {}
+    if (a.reconnectTimer) {
+      clearTimeout(a.reconnectTimer);
+      a.reconnectTimer = null;
+    }
+    if (a.autoPairTimer) {
+      clearTimeout(a.autoPairTimer);
+      a.autoPairTimer = null;
+    }
+    await this.disposeSocket(a);
     try {
       if (a.authDir && fs.existsSync(a.authDir)) fs.rmSync(a.authDir, { recursive: true, force: true });
     } catch (err) {

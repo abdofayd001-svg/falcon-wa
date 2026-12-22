@@ -26,7 +26,7 @@ pkg update && pkg install -y git nodejs-lts && git clone https://github.com/abdo
 ```
 
 - `install.sh` installs `pnpm` if missing, then runs `pnpm install` (and applies the Baileys patch automatically).
-- `start.sh` starts the bot and the **control panel**.
+- `start.sh` starts the bot and the **control panel**. It keeps a Termux wake lock, restarts Falcon automatically if it crashes, and reconnects accounts automatically when the connection drops. Press `Ctrl+C` to stop it completely.
 - You will see a line with the port, usually `http://localhost:3000` — open it in your phone browser.
 - First time: tap **Link new number** in the panel, enter your number, then enter the pairing code in WhatsApp.
 - To update the tool: `cd ~/falcon-wa && git pull && bash install.sh && bash start.sh`.
@@ -46,12 +46,15 @@ The Falcon panel has 3 pages:
 How to link a number from the panel:
 
 1. Open the **Linked Numbers** page.
-2. Enter the number (international or local) — there is no personal/business selector; Falcon detects the account type automatically.
+2. Enter the number (international or local) and choose the account type: **Auto** (default), **Personal**, or **Business**.
 3. Tap **Link number**.
 4. The code appears in the list — copy it and enter it in:
    WhatsApp → Settings → **Linked Devices** → Link a Device → **Link with phone number**.
+5. If you picked the wrong app type, change it from the dropdown next to the number (or click **Request code** again) — no need to delete and re-add the number.
 
-> ⚠️ WhatsApp rate-limits pairing requests. Each number gets one code at a time; there is no instant bulk code generation — the tool respects WhatsApp limits and gives you a new-code button if the code expires.
+> ⚠️ If WhatsApp shows **“Use the same app on both devices / Download WhatsApp on your other device, or open WhatsApp Business on this device”**, the account type does not match the app on your phone. Open that number in the **same app** (Personal WhatsApp or WhatsApp Business) and request a new code, or switch the account type between **Personal** and **Business**. With **Auto**, Falcon also retries the other identity automatically after one failed pairing attempt.
+
+> ⚠️ WhatsApp rate-limits pairing requests. Each number gets one code at a time; there is no instant bulk code generation — the tool respects WhatsApp limits and gives you a new-code button if the code expires or is rate-limited.
 
 - Sessions are stored in `data/accounts/<id>/`; each account is independent.
 - The panel listens locally by default (`127.0.0.1`). To open it from another device use `WA_WEB_HOST=0.0.0.0`; anyone on that network will be able to open it.
@@ -105,8 +108,9 @@ All commands are typed from your own number in any chat (private or group), with
 >
 > This means you **must link again from scratch** after updating. If you want to go back to the web identity: `WA_BROWSER=web` (but `viewonce` will not work then).
 >
-> **WhatsApp Business accounts:** Falcon detects the installed WhatsApp variant and the account type automatically (it reads each variant's own number from the device with root) and uses the `SMB_ANDROID` identity for Business accounts. To force the type manually: `WA_ACCOUNT=smb WA_PHONE=<number> node index.js`. The patch sends `SMB_ANDROID` + `webInfo` + `companion_platform_id = CHROME` together (required for Business pairing, and view-once media also arrives fully).
-> If requesting a pairing code returns `bad-request` or `rate-overlimit`: WhatsApp is throttling the number — wait a few minutes and try again; the tool does not retry automatically to avoid making the block worse.
+> **WhatsApp Business accounts:** Falcon detects the installed WhatsApp variant and the account type automatically (it reads each variant's own number from `lacrima.xml`, `migration_export.xml`, and registration preferences with root) and uses the `SMB_ANDROID` identity for Business accounts. Without root, Auto mode retries the other identity once if pairing fails. You can also pick **Personal** / **Business** in the panel when adding a number or from the account dropdown. To force the type manually: `WA_ACCOUNT=smb WA_PHONE=<number> node index.js`. The patch sends `SMB_ANDROID` + `webInfo` + `companion_platform_id = CHROME` together (required for Business pairing, and view-once media also arrives fully).
+> **Stability:** connections use a 20s keep-alive, a startup watchdog, and automatic reconnection with backoff; `start.sh` restarts the process if it crashes and holds a Termux wake lock so Android does not suspend it. For best results, also disable battery optimization for Termux in Android settings.
+> If requesting a pairing code returns `bad-request` or `rate-overlimit`: WhatsApp is throttling the number — wait a few minutes and click **Request code** again; the tool pauses automatic pairing after a rate-limit error to avoid making the block worse.
 
 ### 3) `send` / `ارسال` — Send a message/media many times (interactive)
 

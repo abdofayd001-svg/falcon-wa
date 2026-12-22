@@ -168,6 +168,16 @@ async function handleApi(req, res, manager, url) {
       }
     }
 
+    if (req.method === 'POST' && parts[3] === 'mode') {
+      try {
+        const body = await readBody(req);
+        const updated = await manager.setAccountMode(id, body.accountMode);
+        return json(res, 200, { account: updated });
+      } catch (err) {
+        return json(res, err.statusCode || 500, { error: err.message });
+      }
+    }
+
     if (req.method === 'POST' && parts[3] === 'reconnect') {
       const internal = manager.accounts.get(id);
       if (internal?.status === 'logged_out') {

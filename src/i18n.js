@@ -112,6 +112,10 @@ const EXACT = {
   'الحساب لسه بيبدأ — استنى ثانية وجرب تاني.': 'Account is still starting — wait a second and try again.',
   'واتساب رفض طلب الكود مؤقتاً (rate limit). استنى دقيقة وجرب تاني.': 'WhatsApp temporarily rejected the code request (rate limit). Wait a minute and try again.',
   'الجلسة اتشالت من واتساب — افك الربط وأضف الرقم من جديد.': 'Session was removed from WhatsApp — unlink and add the number again.',
+  'فشل الربط — جاري إعادة المحاولة تلقائياً بهوية الحساب التانية (شخصي/أعمال).': 'Pairing failed — retrying automatically with the other account identity (Personal/Business).',
+  'فشل الربط — غالباً نوع الحساب (شخصي/أعمال) مش متطابق. جرّب الكود تاني أو اختار النوع الصح من القائمة.': 'Pairing failed — the account type (Personal/Business) probably does not match. Try again or select the correct type from the list.',
+  'الاتصال اتقطع أثناء طلب الكود — جاري إعادة الاتصال وطلب كود جديد تلقائياً.': 'Connection dropped while requesting the code — reconnecting and requesting a new code automatically.',
+  'الحساب متصل — افك الربط الأول قبل تغيير النوع.': 'Account is connected — unlink it before changing the type.',
   'البيانات كبيرة': 'Payload too large',
   'JSON غير صالح': 'Invalid JSON',
   'المسار غير موجود': 'Not found',
@@ -314,8 +318,8 @@ function postFix(line) {
   return out;
 }
 
-export function localizeText(text) {
-  if (getLanguage() !== 'en' || !text || typeof text !== 'string') return text;
+function translateToEnglish(text) {
+  if (!text || typeof text !== 'string') return text;
   const whole = EXACT[text.trim()];
   if (whole) return whole;
 
@@ -333,6 +337,18 @@ export function localizeText(text) {
       return postFix(out);
     })
     .join('\n');
+}
+
+export function localizeText(text) {
+  if (getLanguage() !== 'en') return text;
+  return translateToEnglish(text);
+}
+
+/** Force English text regardless of the selected UI language — used for terminal logs only. */
+export function toEnglish(text) {
+  const out = translateToEnglish(text);
+  if (typeof out !== 'string' || !/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(out)) return out;
+  return out.replace(/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+/g, '[non-English]');
 }
 
 export function localizePayload(payload) {
