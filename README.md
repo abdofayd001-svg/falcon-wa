@@ -68,7 +68,10 @@ Optional environment variables:
 | `WA_PHONE` | Your number without being asked in the terminal |
 | `WA_COUNTRY` | Country code for local numbers (default `20` Egypt) |
 | `WA_EXTRA_OWNERS` | Extra numbers allowed to use commands, comma-separated |
-| `WA_SEND_CONCURRENCY` | Parallel messages for the `send` command (default `25`) |
+| `WA_SEND_CONCURRENCY` | Parallel workers for the `send` command (default `2`) |
+| `WA_SEND_INTERVAL_MS` | Minimum gap between messages in ms (default `250`) |
+| `WA_SEND_MAX_ATTEMPTS` | Retries per message on failure (default `6`, exponential backoff) |
+| `WA_SEND_ABORT_AFTER` | Consecutive permanently-failed messages before stopping (default `5`) |
 | `WA_ACCOUNT` | Optional: `smb` or `personal` to force the account type; default is automatic detection |
 | `WA_ROOT_PACKAGES` | Optional: WhatsApp packages for root recovery; default detects all installed WhatsApp variants |
 | `WA_WEB_PORT` | Control panel port (default `3000`) |
@@ -117,7 +120,7 @@ All commands are typed from your own number in any chat (private or group), with
 1. Type `.send` in the chat.
 2. The tool asks you to send the message (text / image / video / voice / sticker / file).
 3. Send the message; it then asks for the count — type a positive integer.
-4. It starts sending the same message the requested number of times with high concurrency (fast, no limiter).
+4. It starts sending the same message the requested number of times with paced delivery (default: 2 workers, 250 ms gap) and automatic retries with exponential backoff when WhatsApp throttles or drops the connection, then reports `sent/count`.
 
 - At any step type `cancel` / `الغاء` to cancel.
 - Once sending starts: type `.stop` / `.ايقاف` to stop the running job.

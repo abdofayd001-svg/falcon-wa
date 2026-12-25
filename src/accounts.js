@@ -754,13 +754,24 @@ class AccountManager {
     const text = extractMessageText(content);
 
     const send = async (payload, options) => {
-      const sent = await sock.sendMessage(chatJid, localizePayload(payload), options);
+      const activeSock = a.sock || sock;
+      const sent = await activeSock.sendMessage(chatJid, localizePayload(payload), options);
       if (sent?.key?.id) this.trackSent(a, sent.key.id);
       return sent;
     };
 
     const flowKey = `${a.id}|${makeFlowKey(chatJid, msg, senderDigits)}`;
-    const consumed = await handlePendingInput({ flowKey, msg, content, text, sock, send, trackSent: (id) => this.trackSent(a, id) });
+    const consumed = await handlePendingInput({
+      flowKey,
+      msg,
+      content,
+      text,
+      sock,
+      getSock: () => a.sock,
+      getStatus: () => a.status,
+      send,
+      trackSent: (id) => this.trackSent(a, id),
+    });
     if (consumed) return;
     if (!text) return;
 
